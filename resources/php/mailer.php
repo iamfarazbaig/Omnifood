@@ -1,35 +1,28 @@
 <?php
+require_once __DIR__ . '/contact-validation.php';
 
-    // Get the form fields, removes html tags and whitespace.
-    $name = strip_tags(trim($_POST["name"]));
-    $name = str_replace(array("\r","\n"),array(" "," "),$name);
-    $email = filter_var(trim($_POST["email"]), FILTER_SANITIZE_EMAIL);
-    $message = trim($_POST["message"]);
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit('Method not allowed');
+}
+$fields = validate_contact_fields($_POST);
+if ($fields === null) {
+    http_response_code(400);
+    exit('Invalid contact form data');
+}
 
-    // Check the data.
-    if (empty($name) OR empty($message) OR !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        header("Location: http://www.webdesigncourse.co/omnifood/index.php?success=-1#form");
-        exit;
-    }
+$recipient = "hello@webdesigncourse.co";
+$subject = 'New contact from ' . $fields['name'];
+$content = "Name: " . $fields['name'] . "\nEmail: " . $fields['email'] . "\n\nMessage:\n" . $fields['message'] . "\n";
 
-    // Set the recipient email address. Update this to YOUR desired email address.
-    $recipient = "hello@webdesigncourse.co";
+// The server's mail transport supplies the From address. Do not impersonate
+// the visitor or include the visitor's display name in an email header.
+$headers = 'Reply-To: ' . $fields['email'];
+if (!mail($recipient, $subject, $content, $headers)) {
+    http_response_code(502);
+    exit('Message could not be sent');
+}
 
-    // Set the email subject.
-    $subject = "New contact from $name";
-
-    // Build the email content.
-    $email_content = "Name: $name\n";
-    $email_content .= "Email: $email\n\n";
-    $email_content .= "Message:\n$message\n";
-
-    // Build the email headers.
-    $email_headers = "From: $name <$email>";
-
-    // Send the email.
-    mail($recipient, $subject, $email_content, $email_headers);
-    
-    // Redirect to the index.html page with success code
-    header("Location: http://www.webdesigncourse.co/omnifood/index.php?success=1#form");
-
-?>
+header('Location: ../../index.html?success=1#form', true, 303);
+exit;
